@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Customer Addition</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; }
+        input { padding: 8px; width: 300px; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; margin-right: 10px; }
+        button:hover { background: #0056b3; }
+        .result { margin-top: 20px; padding: 10px; border-radius: 4px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .debug { background: #f8f9fa; color: #495057; font-family: monospace; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>Debug Customer Addition</h1>
+    
+    <div class="debug" id="debugInfo">Loading debug information...</div>
+    
+    <form id="testForm">
+        <div class="form-group">
+            <label for="name">Customer Name:</label>
+            <input type="text" id="name" name="name" required placeholder="Enter customer name">
+        </div>
+        <div class="form-group">
+            <label for="phone">Phone Number:</label>
+            <input type="tel" id="phone" name="phone" required placeholder="Enter phone number">
+        </div>
+        <button type="submit">Add Customer</button>
+        <button type="button" onclick="testBackendConnection()">Test Backend</button>
+        <button type="button" onclick="checkFrontendLoading()">Check Frontend</button>
+    </form>
+    
+    <div id="result"></div>
+
+    <script>
+        // Debug information
+        function updateDebugInfo() {
+            const debugInfo = document.getElementById('debugInfo');
+            debugInfo.innerHTML = `
+=== DEBUG INFORMATION ===
+Current URL: ${window.location.href}
+User Agent: ${navigator.userAgent}
+Timestamp: ${new Date().toISOString()}
+Backend URL: http://localhost:3000
+Frontend Status: ${window.app ? 'BusinessApp loaded' : 'BusinessApp NOT loaded'}
+API Base URL: ${window.app ? window.app.apiBaseURL : 'N/A'}
+Customers loaded: ${window.app ? window.app.customers?.length || 0 : 'N/A'}
+Sales loaded: ${window.app ? window.app.sales?.length || 0 : 'N/A'}
+========================
+            `;
+        }
+
+        // Test backend connection
+        async function testBackendConnection() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<div class="info">Testing backend connection...</div>';
+            
+            try {
+                // Test basic connection
+                const response = await fetch('http://localhost:3000/customers');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<div class="success">Backend connection successful! Found ${data.data?.length || 0} customers</div>`;
+                } else {
+                    resultDiv.innerHTML = `<div class="error">Backend error: ${data.message || 'Unknown error'}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Backend connection failed: ${error.message}</div>`;
+                console.error('Backend test error:', error);
+            }
+        }
+
+        // Check frontend loading
+        function checkFrontendLoading() {
+            const resultDiv = document.getElementById('result');
+            
+            let issues = [];
+            
+            // Check if BusinessApp is loaded
+            if (!window.app) {
+                issues.push('BusinessApp not loaded');
+            } else {
+                // Check if app has required methods
+                if (!window.app.addCustomer) issues.push('addCustomer method missing');
+                if (!window.app.fetchAPI) issues.push('fetchAPI method missing');
+                if (!window.app.showToast) issues.push('showToast method missing');
+            }
+            
+            // Check if DOM elements exist
+            const mainForm = document.getElementById('customerForm');
+            if (!mainForm) issues.push('customerForm not found in DOM');
+            
+            if (issues.length === 0) {
+                resultDiv.innerHTML = '<div class="success">Frontend appears to be loaded correctly</div>';
+            } else {
+                resultDiv.innerHTML = `<div class="error">Frontend issues: ${issues.join(', ')}</div>`;
+            }
+        }
+
+        // Customer addition test
+        document.getElementById('testForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('name').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const resultDiv = document.getElementById('result');
+            
+            if (!name || !phone) {
+                resultDiv.innerHTML = '<div class="error">Please fill in all fields</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<div class="info">Adding customer...</div>';
+            
+            try {
+                console.log('Attempting to add customer:', { name, phone });
+                
+                const response = await fetch('http://localhost:3000/add-customer', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ name, phone })
+                });
+                
+                console.log('Response status:', response.status);
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                if (response.ok && data.success) {
+                    resultDiv.innerHTML = `<div class="success">Customer added successfully! ID: ${data.data.id}, Name: ${data.data.name}</div>`;
+                    document.getElementById('testForm').reset();
+                } else {
+                    resultDiv.innerHTML = `<div class="error">Failed to add customer: ${data.message || 'Unknown error'}</div>`;
+                }
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                console.error('Error adding customer:', error);
+            }
+        });
+
+        // Initialize debug info
+        updateDebugInfo();
+        setInterval(updateDebugInfo, 5000); // Update every 5 seconds
+    </script>
+</body>
+</html>

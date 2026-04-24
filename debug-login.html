@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Debug</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .debug-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        button { padding: 10px; margin: 5px; cursor: pointer; }
+        .result { background: #f5f5f5; padding: 10px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>Login System Debug</h1>
+    
+    <div class="debug-section">
+        <h3>1. Check Existing Users</h3>
+        <button onclick="checkUsers()">Check Users</button>
+        <div id="usersResult" class="result"></div>
+    </div>
+    
+    <div class="debug-section">
+        <h3>2. Create Test User</h3>
+        <button onclick="createTestUser()">Create Test User (admin/admin123)</button>
+        <div id="createResult" class="result"></div>
+    </div>
+    
+    <div class="debug-section">
+        <h3>3. Test Password Hashing</h3>
+        <button onclick="testHashing()">Test Hashing</button>
+        <div id="hashResult" class="result"></div>
+    </div>
+    
+    <div class="debug-section">
+        <h3>4. Test Login Logic</h3>
+        <button onclick="testLogin()">Test Login (admin/admin123)</button>
+        <div id="loginResult" class="result"></div>
+    </div>
+    
+    <div class="debug-section">
+        <h3>5. Clear All Users</h3>
+        <button onclick="clearUsers()">Clear All Users</button>
+        <div id="clearResult" class="result"></div>
+    </div>
+
+    <script>
+        function checkUsers() {
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            document.getElementById('usersResult').innerHTML = 
+                `Found ${users.length} users:<br>` + 
+                users.map(u => `ID: ${u.id}, Username: ${u.username}, Active: ${u.isActive}, Password: ${u.password}`).join('<br>');
+        }
+        
+        function createTestUser() {
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            
+            // Check if admin already exists
+            if (users.some(u => u.username === 'admin')) {
+                document.getElementById('createResult').innerHTML = 'Admin user already exists';
+                return;
+            }
+            
+            const testUser = {
+                id: users.length + 1,
+                username: 'admin',
+                password: btoa('admin123' + 'salt_demo'),
+                createdAt: new Date().toISOString(),
+                isActive: true
+            };
+            
+            users.push(testUser);
+            localStorage.setItem('users', JSON.stringify(users));
+            
+            document.getElementById('createResult').innerHTML = 
+                `Test user created:<br>` +
+                `Username: admin<br>` +
+                `Password: admin123<br>` +
+                `Hashed Password: ${testUser.password}`;
+        }
+        
+        function testHashing() {
+            const password = 'admin123';
+            const salt = 'salt_demo';
+            const hashed = btoa(password + salt);
+            
+            document.getElementById('hashResult').innerHTML = 
+                `Password: ${password}<br>` +
+                `Salt: ${salt}<br>` +
+                `Hashed: ${hashed}<br>` +
+                `Verification: ${btoa(password + salt) === hashed}`;
+        }
+        
+        function testLogin() {
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const username = 'admin';
+            const password = 'admin123';
+            
+            const user = users.find(u => 
+                u.username.toLowerCase() === username.toLowerCase() && 
+                u.isActive === true
+            );
+            
+            if (!user) {
+                document.getElementById('loginResult').innerHTML = 'User not found or inactive';
+                return;
+            }
+            
+            const hashedPassword = btoa(password + 'salt_demo');
+            const isValid = hashedPassword === user.password;
+            
+            document.getElementById('loginResult').innerHTML = 
+                `User found: ${user.username}<br>` +
+                `Input password: ${password}<br>` +
+                `Input hashed: ${hashedPassword}<br>` +
+                `Stored password: ${user.password}<br>` +
+                `Login valid: ${isValid}`;
+        }
+        
+        function clearUsers() {
+            localStorage.removeItem('users');
+            document.getElementById('clearResult').innerHTML = 'All users cleared from localStorage';
+        }
+        
+        // Auto-check users on page load
+        window.onload = function() {
+            checkUsers();
+        };
+    </script>
+</body>
+</html>
